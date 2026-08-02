@@ -1,0 +1,6 @@
+event_id,event_name,event_date
+1,Conference A,2024-01-15
+2,Conference B,2024-13-45
+3,Conference C,invalid-date
+4,Conference D,2024/01/15
+5,Conference E,2024-02-30 
