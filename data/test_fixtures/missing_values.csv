@@ -1,0 +1,5 @@
+name,age,email,city
+Alice,30,alice@example.com,Toronto
+Bob,,bob@example.com,
+Charlie,25,,Vancouver
+Diana,28,diana@example.com,Calgary
