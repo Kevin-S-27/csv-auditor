@@ -95,6 +95,8 @@ class CSVAuditor:
         For numeric columns, compute mean, min, max, std.
         Store results in self.report['numeric_summary']
         """
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
         numeric_cols = self.df.select_dtypes(include='number')
         summary = {}
         for col in numeric_cols.columns:
@@ -113,6 +115,8 @@ class CSVAuditor:
         Store results in self.report['category_issues']
         """
         # Excluding numeric columns.
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
         alpha_cols = self.df.select_dtypes(include='object')        
         issues = {} 
         for col in alpha_cols.columns:
@@ -132,7 +136,19 @@ class CSVAuditor:
         Identify rows with malformed or impossible dates.
         Store results in self.report['date_issues']
         """
-        pass
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
+
+        self.report['date_issues'] = {}
+        
+        for col in self.df.columns: 
+            original = self.df[col]
+            converted = pd.to_datetime(self.df[col], errors='coerce') 
+
+            invalid = original[(original.notna()) & (converted.isna())]
+
+            self.report['date_issues'][col] = invalid.tolist() 
+        
     
     def run_full_audit(self):
         """
