@@ -69,7 +69,10 @@ class CSVAuditor:
         Report the inferred data type of each column.
         Store results in self.report['column_types']
         """
-        pass
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
+        
+        self.report['column_types'] = self.df.dtypes.to_dict() 
     
     def check_type_conversion(self):
         """
