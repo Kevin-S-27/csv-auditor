@@ -95,8 +95,18 @@ class CSVAuditor:
         For numeric columns, compute mean, min, max, std.
         Store results in self.report['numeric_summary']
         """
-        pass
-    
+        numeric_cols = self.df.select_dtypes(include='number')
+        summary = {}
+        for col in numeric_cols.columns:
+            summary[col] = {
+                'mean': numeric_cols[col].mean(),
+                'min': numeric_cols[col].min(),
+                'max': numeric_cols[col].max(),
+                'std': numeric_cols[col].std() 
+            }
+
+        self.report['numeric_summary'] = summary 
+
     def check_inconsistent_categories(self):
         """
         Find category columns with inconsistent spelling/casing.
