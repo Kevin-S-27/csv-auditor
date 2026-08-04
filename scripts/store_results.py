@@ -1,7 +1,14 @@
+"""Persist compact audit summaries in a local SQLite database."""
+
 import sqlite3
 
 def create_audit_table():
-    """Create the audit log table if it doesn't exist."""
+    """Create the audits table if it does not already exist.
+
+    The database is stored at reports/audit_log.db relative to the
+    process's working directory. SQLite creates the database file itself,
+    but the parent reports directory must already exist.
+    """
     conn = sqlite3.connect('reports/audit_log.db')
     cursor = conn.cursor() 
 
@@ -23,16 +30,27 @@ def create_audit_table():
     conn.close() 
 
 def insert_audit_result(filename, auditor_report, rows_checked):
-    """Insert an audit result into the database."""
+    """Insert a compact summary of one completed audit.
+
+    Args:
+        filename: Name or path of the audited CSV file.
+        auditor_report: The populated CSVAuditor.report dictionary.
+        rows_checked: Number of rows in the audited DataFrame.
+
+    The database stores counts of affected columns or rows rather than the
+    full lists of problematic values. create_audit_table() should be called
+    before this function when the database is being initialized.
+    """
     from datetime import datetime
 
-    # Extract numbers from the report
+    # Convert detailed report sections into the aggregate counts used by the
+    # audit log schema. The detailed findings remain available on the report.
     missing_count = sum(1 for count in auditor_report['missing_values'].values() if count > 0)
     duplicate_count = auditor_report['duplicates']['count']
     type_count = sum(1 for issues in auditor_report['type_issues'].values() if issues)
     date_count = sum(1 for issues in auditor_report['date_issues'].values() if issues)
     category_count = sum(1 for issue in auditor_report['category_issues'].values() if 'inconsistent' in issue)
-    # Insert into the table 
+    # Use parameterized SQL so filenames and other values are handled safely.
     conn = sqlite3.connect('reports/audit_log.db')
     cursor = conn.cursor()
     cursor.execute('''
@@ -43,4 +61,4 @@ def insert_audit_result(filename, auditor_report, rows_checked):
     conn.commit() 
     conn.close() 
 
-    print(f"Audit logged: {filename} at {datetime.now()}") 
+    print(f"Audit logged: {filename} at {datetime.now()}")

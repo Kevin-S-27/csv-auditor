@@ -2,6 +2,10 @@
 
 CSV Auditor is a small Python project for checking the quality of CSV files with pandas. It identifies missing values, duplicate rows, data types, type conversion issues, numeric summaries, inconsistent categories, and invalid dates.
 
+The implementation is intentionally non-destructive: audit checks inspect the
+loaded DataFrame and store findings in `auditor.report`; they do not rewrite
+the source CSV or coerce its values in place.
+
 ## Requirements
 
 - Python 3
@@ -29,6 +33,9 @@ if auditor.load_csv():
 
 If the file cannot be loaded, `load_csv()` prints an error message and returns `False`.
 
+All checks require a successful call to `load_csv()`. Calling an audit method
+before loading a file raises `ValueError`.
+
 ## Audit checks
 
 `run_full_audit()` runs these checks:
@@ -53,6 +60,11 @@ Or converted into a readable summary:
 print(auditor.generate_plain_language_report())
 ```
 
+The report uses these keys: `missing_values`, `duplicates`, `column_types`,
+`type_issues`, `numeric_summary`, `category_issues`, and `date_issues`.
+Individual method docstrings in `scripts/auditor.py` describe the shape of
+each section and the assumptions used by the checks.
+
 ## Storing audit results
 
 `scripts/store_results.py` provides helper functions for saving summary results to a SQLite database at `reports/audit_log.db`:
@@ -65,3 +77,5 @@ insert_audit_result("data/example.csv", auditor.report, len(auditor.df))
 ```
 
 Make sure the `reports` directory exists before using these functions.
+The database stores aggregate counts for each audit, not the full lists of
+problematic values. The detailed findings remain in `auditor.report`.

@@ -1,21 +1,51 @@
+"""Run data-quality checks against CSV files.
+
+The CSVAuditor class keeps the loaded data and the results of each
+check together.  Individual checks can be run independently, or callers can
+use run_full_audit() to populate the complete report.
+"""
+
 import pandas as pd
 from pathlib import Path
-from store_results import create_audit_table, insert_audit_result
+from .store_results import create_audit_table, insert_audit_result
 
 class CSVAuditor:
+    """Audit a CSV file for common data-quality problems.
+
+    Attributes:
+        filepath: Path to the CSV file being audited.
+        df: The loaded CSV as a pandas DataFrame, or None until loading
+            succeeds.
+        report: A dictionary containing the results of completed checks. Each
+            check writes to a named key such as "missing_values" or
+            "duplicates".
+
+    A file must be loaded successfully before any audit check is run. The
+    methods intentionally leave the original DataFrame unchanged; all
+    findings are stored in report.
+    """
+
     def __init__(self, filepath):
-        """
-        Initialize the auditor with a CSV file.
-        
+        """Initialize an auditor for a CSV file.
+
         Args:
-            filepath (str): Path to the CSV file to audit
+            filepath: Path to the CSV file to audit.
         """
         self.filepath = filepath
         self.df = None
         self.report = {}
         
     def load_csv(self):
-        """Load the CSV file into a pandas DataFrame."""
+        """Load the CSV file into df.
+
+        Returns:
+            True when pandas loads the file successfully; otherwise
+            False after printing a user-facing error message.
+
+        The method handles missing files and empty files explicitly. Other
+        parsing errors are also reported as an unsuccessful load so callers
+        can use the same boolean check for every failure mode.
+        """
         try:
             self.df = pd.read_csv(self.filepath)
             print(f"CSV loaded: {len(self.df)} rows, {len(self.df.columns)} columns") 
@@ -34,12 +64,16 @@ class CSVAuditor:
             return False 
     
     def check_missing_values(self):
-        """
-        Identify missing values in each column.
-        Store results in self.report['missing_values']
+        """Count missing values in every column.
+
+        Results are stored in report["missing_values"] as a mapping from
+        column name to integer count.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
 
         missing_counts = {}
         for col_name in self.df.columns:
@@ -48,12 +82,17 @@ class CSVAuditor:
         self.report['missing_values'] = missing_counts 
         
     def check_duplicate_rows(self):
-        """
-        Detect completely duplicate rows.
-        Store results in self.report['duplicates']
+        """Find rows that duplicate an earlier row exactly.
+
+        Results are stored in report["duplicates"] with the number of
+        duplicate rows and their DataFrame indices. Pandas marks the first
+        occurrence as original, so only subsequent copies are reported.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
 
         duplicated_rows = self.df.duplicated()
         duplicates = {}
@@ -63,22 +102,31 @@ class CSVAuditor:
         self.report['duplicates'] = duplicates 
   
     def report_column_types(self):
-        """
-        Report the inferred data type of each column.
-        Store results in self.report['column_types']
+        """Record pandas' inferred type for each column.
+
+        Results are stored in report["column_types"] as a mapping from
+        column name to pandas dtype.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
         
         self.report['column_types'] = self.df.dtypes.to_dict() 
 
     def check_type_conversion(self):
-        """
-        Try to convert columns to numeric and flag values that fail.
-        Store results in self.report['type_issues']
+        """Find non-missing values that cannot be converted to numbers.
+
+        Results are stored in report["type_issues"] as a mapping from
+        column name to the original values that failed conversion. This is a
+        diagnostic conversion only; the DataFrame is not modified.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")       
+            raise ValueError("Load a CSV before running an audit check.")
 
         self.report['type_issues'] = {} 
 
@@ -86,18 +134,24 @@ class CSVAuditor:
             original = self.df[col].astype(str)
             converted = pd.to_numeric(self.df[col], errors='coerce')
 
-            # Find the rows where conversion failed (original wasn't NaN but converted to NaN)
+            # Coercion turns invalid values into NaN. Exclude genuine missing
+            # values so this check reports conversion problems only.
             failed = original[(original != 'nan') & (converted.isna())]
 
             self.report['type_issues'][col] = failed.tolist() 
     
     def summarize_numeric_columns(self):
-        """
-        For numeric columns, compute mean, min, max, std.
-        Store results in self.report['numeric_summary']
+        """Calculate basic statistics for columns pandas inferred as numeric.
+
+        Results are stored in report["numeric_summary"]. Each numeric
+        column has mean, min, max, and std entries. Columns
+        with no numeric dtype are omitted.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
         numeric_cols = self.df.select_dtypes(include='number')
         summary = {}
         for col in numeric_cols.columns:
@@ -111,13 +165,18 @@ class CSVAuditor:
         self.report['numeric_summary'] = summary 
 
     def check_inconsistent_categories(self):
+        """Look for casing or surrounding-space differences in text columns.
+
+        Results are stored in report["category_issues"] with one status
+        message per object (text) column. Normalization is used only for
+        comparison, so the original category values remain unchanged.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
-        Find category columns with inconsistent spelling/casing.
-        Store results in self.report['category_issues']
-        """
-        # Excluding numeric columns.
+        # Numeric columns cannot contain spelling or casing variations.
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
         alpha_cols = self.df.select_dtypes(include='object')        
         issues = {} 
         for col in alpha_cols.columns:
@@ -125,7 +184,7 @@ class CSVAuditor:
             unique_normalized = self.df[col].str.lower().str.strip().unique() 
 
             if len(unique_normalized) < len(unique_original):
-                # Inconsistency found
+                # Different raw values collapse to the same normalized value.
                 issues[col] = "Has inconsistent casing"
             else:
                 issues[col] = "All consistent" 
@@ -133,12 +192,18 @@ class CSVAuditor:
         self.report['category_issues'] = issues 
     
     def check_invalid_dates(self):
-        """
-        Identify rows with malformed or impossible dates.
-        Store results in self.report['date_issues']
+        """Find non-missing values that pandas cannot parse as dates.
+
+        Results are stored in report["date_issues"] as a mapping from
+        column name to the original unparseable values. Parsing is performed
+        for every column because CSV files do not provide a reliable schema;
+        callers can decide which reported columns are intended to be dates.
+
+        Raises:
+            ValueError: If load_csv() has not successfully run.
         """
         if self.df is None:
-            raise ValueError("Load a CSV before checking for missing values.")
+            raise ValueError("Load a CSV before running an audit check.")
 
         self.report['date_issues'] = {}
         
@@ -152,8 +217,14 @@ class CSVAuditor:
         
     
     def run_full_audit(self):
-        """
-        Run all checks and compile the full report.
+        """Run every available check and populate report.
+
+        Checks run in a fixed order so the generated report has a stable
+        structure. The method returns None; callers should inspect
+        report or call generate_plain_language_report() afterward.
+
+        Raises:
+            ValueError: If the CSV has not been loaded successfully.
         """
         self.check_missing_values()
         self.check_duplicate_rows()
@@ -164,9 +235,13 @@ class CSVAuditor:
         self.check_invalid_dates()
     
     def generate_plain_language_report(self):
-        """
-        Convert self.report into readable plain-language text.
-        Return as a string.
+        """Render completed audit results as a human-readable string.
+
+        Returns:
+            A plain-text report containing each expected audit section.
+
+        This method expects run_full_audit() (or all individual checks)
+        to have populated the report keys it reads.
         """
         report_text = "CSV Data Quality Audit Report\n"
         report_text += "=" * 30 + "\n\n"
