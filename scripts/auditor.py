@@ -1,5 +1,6 @@
 import pandas as pd
 from pathlib import Path
+from store_results import create_audit_table, insert_audit_result
 
 class CSVAuditor:
     def __init__(self, filepath):
