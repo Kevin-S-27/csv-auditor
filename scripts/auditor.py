@@ -15,14 +15,37 @@ class CSVAuditor:
         
     def load_csv(self):
         """Load the CSV file into a pandas DataFrame."""
-        pass
+        try:
+            self.df = pd.read_csv(self.filepath)
+            print(f"CSV loaded: {len(self.df)} rows, {len(self.df.columns)} columns") 
+            return True
+        
+        except FileNotFoundError:
+            print("Error: The file could not be found.")
+            return False
+
+        except pd.errors.EmptyDataError:
+            print("Error: The file is completely empty.")
+            return False
+        
+        except Exception:
+            print("Error: Not a valid CSV file or file not found.")
+            return False 
     
     def check_missing_values(self):
         """
         Identify missing values in each column.
         Store results in self.report['missing_values']
         """
-        pass
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
+
+        missing_counts = {}
+        for col_name in self.df.columns:
+            missing_counts[col_name] = int(self.df[col_name].isna().sum())
+
+        self.report['missing_values'] = missing_counts 
+        
     
     def check_duplicate_rows(self):
         """
