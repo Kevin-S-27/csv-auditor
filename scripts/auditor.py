@@ -154,11 +154,51 @@ class CSVAuditor:
         """
         Run all checks and compile the full report.
         """
-        pass
+        self.check_missing_values()
+        self.check_duplicate_rows()
+        self.report_column_types()
+        self.check_type_conversion()
+        self.summarize_numeric_columns()
+        self.check_inconsistent_categories()
+        self.check_invalid_dates()
     
     def generate_plain_language_report(self):
         """
         Convert self.report into readable plain-language text.
         Return as a string.
         """
-        pass
+        report_text = "CSV Data Quality Audit Report\n"
+        report_text += "=" * 30 + "\n\n"
+
+        report_text += "Missing Values:\n"
+        for col, count in self.report['missing_values'].items():
+            report_text += f"- {col}: {count} missing\n"
+
+        report_text += "\nDuplicate Rows:\n"
+        report_text += f"- Count: {self.report['duplicates']['count']}\n"
+        report_text += f"- Indices: {self.report['duplicates']['row_indices']}\n"
+
+        report_text += "\nColumn Types:\n"
+        for col, column_type in self.report['column_types'].items():
+            report_text += f"- {col}: {column_type}\n"
+
+        report_text += "\nType Conversion Issues:\n"
+        for col, issues in self.report['type_issues'].items():
+            report_text += f"- {col}: {issues if issues else 'none'}\n"
+
+        report_text += "\nNumeric Summary:\n"
+        for col, summary in self.report['numeric_summary'].items():
+            report_text += (
+                f"- {col}: mean={summary['mean']}, min={summary['min']}, "
+                f"max={summary['max']}, std={summary['std']}\n"
+            )
+
+        report_text += "\nCategory Issues:\n"
+        for col, issue in self.report['category_issues'].items():
+            report_text += f"- {col}: {issue}\n"
+
+        report_text += "\nInvalid Dates:\n"
+        for col, dates in self.report['date_issues'].items():
+            report_text += f"- {col}: {dates if dates else 'none'}\n"
+
+        return report_text
