@@ -112,7 +112,20 @@ class CSVAuditor:
         Find category columns with inconsistent spelling/casing.
         Store results in self.report['category_issues']
         """
-        pass
+        # Excluding numeric columns.
+        alpha_cols = self.df.select_dtypes(include='object')        
+        issues = {} 
+        for col in alpha_cols.columns:
+            unique_original = self.df[col].unique() 
+            unique_normalized = self.df[col].str.lower().str.strip().unique() 
+
+            if len(unique_normalized) < len(unique_original):
+                # Inconsistency found
+                issues[col] = "Has inconsistent casing"
+            else:
+                issues[col] = "All consistent" 
+
+        self.report['category_issues'] = issues 
     
     def check_invalid_dates(self):
         """
