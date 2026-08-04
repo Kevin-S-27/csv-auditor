@@ -46,7 +46,6 @@ class CSVAuditor:
 
         self.report['missing_values'] = missing_counts 
         
-    
     def check_duplicate_rows(self):
         """
         Detect completely duplicate rows.
@@ -61,9 +60,7 @@ class CSVAuditor:
         duplicates['row_indices'] = self.df[duplicated_rows].index.tolist() 
 
         self.report['duplicates'] = duplicates 
-
-        
-    
+  
     def report_column_types(self):
         """
         Report the inferred data type of each column.
@@ -73,13 +70,25 @@ class CSVAuditor:
             raise ValueError("Load a CSV before checking for missing values.")
         
         self.report['column_types'] = self.df.dtypes.to_dict() 
-    
+
     def check_type_conversion(self):
         """
         Try to convert columns to numeric and flag values that fail.
         Store results in self.report['type_issues']
         """
-        pass
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")       
+
+        self.report['type_issues'] = {} 
+
+        for col in self.df.columns:
+            original = self.df[col].astype(str)
+            converted = pd.to_numeric(self.df[col], errors='coerce')
+
+            # Find the rows where conversion failed (original wasn't NaN but converted to NaN)
+            failed = original[(original != 'nan') & (converted.isna())]
+
+            self.report['type_issues'][col] = failed.tolist() 
     
     def summarize_numeric_columns(self):
         """
