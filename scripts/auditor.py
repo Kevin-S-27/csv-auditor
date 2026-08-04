@@ -52,7 +52,17 @@ class CSVAuditor:
         Detect completely duplicate rows.
         Store results in self.report['duplicates']
         """
-        pass
+        if self.df is None:
+            raise ValueError("Load a CSV before checking for missing values.")
+
+        duplicated_rows = self.df.duplicated()
+        duplicates = {}
+        duplicates['count'] = int(duplicated_rows.sum())
+        duplicates['row_indices'] = self.df[duplicated_rows].index.tolist() 
+
+        self.report['duplicates'] = duplicates 
+
+        
     
     def report_column_types(self):
         """
