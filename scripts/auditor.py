@@ -131,14 +131,15 @@ class CSVAuditor:
         self.report['type_issues'] = {} 
 
         for col in self.df.columns:
-            original = self.df[col].astype(str)
-            converted = pd.to_numeric(self.df[col], errors='coerce')
+            original = self.df[col]
+            converted = pd.to_numeric(original, errors='coerce')
 
             # Coercion turns invalid values into NaN. Exclude genuine missing
-            # values so this check reports conversion problems only.
-            failed = original[(original != 'nan') & (converted.isna())]
+            # values before casting to str so missing cells are not flagged.
+            failed = original[original.notna() & converted.isna()].astype(str)
 
-            self.report['type_issues'][col] = failed.tolist() 
+            self.report['type_issues'][col] = failed.tolist()
+        
     
     def summarize_numeric_columns(self):
         """Calculate basic statistics for columns pandas inferred as numeric.
@@ -177,7 +178,7 @@ class CSVAuditor:
         # Numeric columns cannot contain spelling or casing variations.
         if self.df is None:
             raise ValueError("Load a CSV before running an audit check.")
-        alpha_cols = self.df.select_dtypes(include='object')        
+        alpha_cols = self.df.select_dtypes(include=['object', 'string'])        
         issues = {} 
         for col in alpha_cols.columns:
             unique_original = self.df[col].unique() 
